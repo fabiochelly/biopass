@@ -212,6 +212,51 @@ class Api(server: String) {
         return data
     }
 
+    /**
+     * Réponse binaire (relais d'icônes) : (type, octets), ou null si le serveur répond 404.
+     * Erreurs comme [call] (status 0 = injoignable).
+     */
+    fun blob(action: String, query: String = "", timeoutMs: Int = 45_000, maxBytes: Int = 1 shl 20): Pair<String, ByteArray>? {
+        val conn: HttpURLConnection
+        val code: Int
+        val bytes: ByteArray
+        val type: String
+        try {
+            conn = URL("$base/api.php?a=$action$query").openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = timeoutMs
+            conn.useCaches = false
+            conn.instanceFollowRedirects = false
+            if (key.isNotEmpty()) conn.setRequestProperty("X-BP-Key", key)
+            token?.let { conn.setRequestProperty("X-BP-Token", it) }
+            code = conn.responseCode
+            type = (conn.contentType ?: "").substringBefore(';').trim().lowercase()
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            bytes = stream?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > maxBytes) throw IOException("Réponse trop volumineuse")
+                }
+                out.toByteArray()
+            } ?: ByteArray(0)
+            conn.disconnect()
+        } catch (e: IOException) {
+            throw ApiError(0, "Serveur injoignable")
+        } catch (e: IllegalArgumentException) {
+            throw ApiError(0, "Adresse du serveur invalide")
+        }
+        if (code == 404) return null
+        if (code !in 200..299) {
+            val data = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (e: Exception) { JSONObject() }
+            throw ApiError(code, if (data.has("error")) data.optString("error") else "Erreur serveur ($code)", data)
+        }
+        return type to bytes
+    }
+
     fun prelogin(user: String) = call("prelogin", JSONObject().put("user", user))
     fun login(user: String, auth: String) = call("login", JSONObject().put("user", user).put("auth", auth))
     fun register(body: JSONObject) = call("register", body)

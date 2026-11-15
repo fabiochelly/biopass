@@ -41,7 +41,7 @@ class MainActivity : BaseActivity() {
             }
             !Session.unlocked -> if (showingList || window.decorView.findViewWithTag<View>("unlock") == null) showUnlock()
             !showingList -> showList()
-            else -> refresh()
+            else -> { refresh(); autoConnect() }
         }
     }
 
@@ -174,6 +174,7 @@ class MainActivity : BaseActivity() {
         fab.scaleX = 0f; fab.scaleY = 0f
         fab.animate().scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(220).start()
         refresh()
+        autoConnect()
         // Identifiant saisi dans une appli pendant que le coffre était verrouillé
         app.biopass.autofill.Saver.offerPending(this) { refresh() }
     }
@@ -217,6 +218,25 @@ class MainActivity : BaseActivity() {
                 refresh()
                 if (!Session.vault.online) toast("Serveur injoignable : vous êtes hors ligne")
             }.onFailure { handleError(it) }
+        }
+    }
+
+    private var connecting = false
+
+    /**
+     * Hors ligne à l'affichage (démarrage à froid avec « ne jamais verrouiller », réseau pas encore
+     * prêt…) : reconnexion silencieuse en arrière-plan, puis rafraîchissement du bandeau et de la liste.
+     * Passe après la reconnexion lancée au démarrage (même thread de fond).
+     */
+    private fun autoConnect() {
+        val v = Session.vault
+        if (connecting || v.online || !v.unlocked) return
+        connecting = true
+        Session.run({ if (v.api.token == null) v.reconnect() else v.sync() }) { r ->
+            connecting = false
+            val e = r.exceptionOrNull()
+            if (e is app.biopass.core.ApiError && e.status == 401) handleError(e) // mot de passe changé ailleurs
+            else if (showingList) refresh()
         }
     }
 

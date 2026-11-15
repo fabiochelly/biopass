@@ -60,6 +60,9 @@ object Icons {
         exec.execute { for (it in todo) key(it)?.let { k -> if (cache.get(k) == null) decode(k, it) } }
     }
 
+    /** Icône fraîchement téléchargée (pas encore dans une entrée), mise en forme comme les autres. */
+    fun display(src: Bitmap, tone: String): Bitmap = render(src, tone, night())
+
     /**
      * Icône brute aux coins légèrement arrondis (~6dp sur ~40dp) ; logo très sombre en thème sombre :
      * pastille blanche ; très clair en thème clair : léger contour pour rester visible (comme le site).

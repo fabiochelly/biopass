@@ -246,4 +246,11 @@ class IconTest {
         assertFalse(moved.has("icon")); assertFalse(moved.has("iconTry"))
         assertEquals("x", moved.getString("password"))
     }
+
+    @Test fun hoteIcone() {
+        assertEquals("boutique.plateforme.com", Domains.iconHost(listOf("https://boutique.plateforme.com/login")))
+        assertEquals("github.com", Domains.iconHost(listOf("androidapp://com.github.android", "www.github.com")))
+        assertEquals("serveur.fr", Domains.iconHost(listOf("ssh://root@serveur.fr")))
+        assertEquals("", Domains.iconHost(listOf("http://192.168.1.1", "https://nas.local", "ftp://exemple.fr")))
+    }
 }

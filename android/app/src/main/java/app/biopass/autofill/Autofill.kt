@@ -60,11 +60,28 @@ sealed class Target {
     }
 
     fun label(ctx: Context): String = when (this) {
-        is Web -> Domains.baseDomain(domain)
+        is Web -> webLabel(domain)
         is App -> appLabel(ctx, pkg)
         Unknown -> "Nouvelle entrée"
     }
 }
+
+/** Préfixes d'hôte génériques (connexion, mobile…) : retirés du nom proposé pour une entrée. */
+private val GENERIC_PREFIXES = setOf("www", "m", "mobile", "login", "signin", "auth", "account", "accounts", "secure", "sso", "id", "connect", "my", "app")
+
+/**
+ * Nom d'une nouvelle entrée pour un site : domaine de base (« exemple.fr »), sauf sous-domaine
+ * propre au compte (« boutique.plateforme.com » : plusieurs sites distincts sur une même plateforme).
+ */
+fun webLabel(host: String): String {
+    val base = Domains.baseDomain(host)
+    var h = host.lowercase(Locale.ROOT).removeSuffix(".")
+    while (h != base && h.substringBefore('.') in GENERIC_PREFIXES) h = h.substringAfter('.')
+    return h
+}
+
+/** Hôte sans « www. » (comparaison stricte des sites pour l'enregistrement). */
+private fun bareHost(h: String) = h.lowercase(Locale.ROOT).removeSuffix(".").removePrefix("www.")
 
 private val SKIP_SEGMENTS = setOf("com", "org", "net", "fr", "de", "io", "co", "app", "apps", "android", "mobile", "www", "eu", "uk", "be", "ch")
 
@@ -350,13 +367,24 @@ object Saver {
         if (!v.unlocked) throw IllegalStateException("Coffre verrouillé")
         if (v.api.token == null && !v.reconnect()) throw ApiError(0, "Hors ligne : connexion au serveur nécessaire pour enregistrer")
         val user = d.username?.trim().orEmpty()
-        val existing = Responses.matching(d.target).firstOrNull { it.username.trim().equals(user, ignoreCase = true) }
+        // Même site exactement (et non même domaine de base) : deux boutiques d'une même plateforme
+        // (a.plateforme.com, b.plateforme.com) ont des comptes distincts, rien ne doit être écrasé.
+        val candidates = when (val t = d.target) {
+            is Target.Web -> bareHost(t.domain).let { host ->
+                v.list().filter { it.uris.any { u -> !Domains.isAppUri(u) && bareHost(Domains.hostOf(u)) == host } }
+            }
+            else -> Responses.matching(t)
+        }
+        val existing = candidates.firstOrNull { it.username.trim().equals(user, ignoreCase = true) }
         if (existing != null) {
             if (existing.password == d.password) return "Déjà enregistré dans « ${existing.name} »"
             val next = withHistory(existing, existing.copyData().put("password", d.password))
             v.save(listOf(Change.Put(next, existing.id)))
             return "Mot de passe mis à jour : ${existing.name}"
         }
+        // icône du site, cherchée pendant ce temps (attendue quelques secondes au plus)
+        val host = Domains.iconHost(listOfNotNull(d.target.uri))
+        val icon = if (host.isEmpty()) null else try { app.biopass.SiteIcons.fetchAsync(host) {}.get(6, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) { null }
         val obj = JSONObject()
             .put("type", "login")
             .put("name", label)
@@ -365,6 +393,7 @@ object Saver {
             .put("uris", JSONArray().apply { d.target.uri?.let { put(it) } })
             .put("totp", "")
             .put("notes", "")
+        icon?.let { app.biopass.SiteIcons.apply(obj, it) }
         v.save(listOf(Change.Put(obj)))
         return "Ajouté à BioPass : $label"
     }

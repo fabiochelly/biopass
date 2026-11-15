@@ -81,6 +81,22 @@ object Domains {
         return host.isNotEmpty() && item.uris.any { !isAppUri(it) && hostMatches(item, it, host) }
     }
 
+    private val ICON_SCHEME = Regex("^(?![a-z][a-z0-9+.-]*:)|^(https?|ssh):", RegexOption.IGNORE_CASE)
+    private val LOCAL_HOST = Regex("\\.(local|lan|home|internal|localdomain)$")
+
+    /**
+     * Hôte dont on cherche l'icône (comme `iconHost` de core.js) : première adresse web (ou ssh),
+     * sans « www. » ; "" pour une adresse IP ou un nom local (inaccessibles depuis le serveur).
+     */
+    fun iconHost(uris: List<String>): String {
+        for (u in uris) {
+            if (!ICON_SCHEME.containsMatchIn(u)) continue
+            val h = hostOf(u).removePrefix("www.")
+            if (h.isNotEmpty() && h.contains('.') && !h.all { it.isDigit() || it == '.' } && !LOCAL_HOST.containsMatchIn(h)) return h
+        }
+        return ""
+    }
+
     fun appUri(pkg: String) = "androidapp://$pkg"
     fun isAppUri(u: String) = u.trim().lowercase(Locale.ROOT).startsWith("androidapp://")
     fun matchesApp(item: Item, pkg: String): Boolean {
