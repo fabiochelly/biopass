@@ -428,7 +428,7 @@ $('#add-form').onsubmit = async (e) => {
     const item = withHistory(editing, {
       ...(editing || { type: 'login' }), // les champs non affichés ici (champs personnalisés…) sont conservés
       name: f.name.value.trim(),
-      username: f.username.value.trim(),
+      username: f.username.value.trim() ? f.username.value : '', // espaces conservés
       password: f.password.value,
       uris: f.uris.value.split('\n').map((s) => s.trim()).filter(Boolean),
       totp: f.totp.value.trim(),

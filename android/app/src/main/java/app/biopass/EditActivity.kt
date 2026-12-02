@@ -78,7 +78,7 @@ class EditActivity : BaseActivity() {
         fun save() {
             if (saving) return
             val n = name.text.toString().trim()
-            val u = user.text.toString().trim()
+            val u = user.text.toString().let { if (it.isBlank()) "" else it } // espaces conservés
             val uriList = uris.text.toString().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
             val t = totp.text.toString().trim()
             if (t.isNotEmpty() && Totp.codeOrNull(t) == null) return toast("Secret TOTP invalide")

@@ -654,7 +654,7 @@ edit.onsubmit = async (e) => {
   const item = withHistory(editing, {
     ...(editing || { type: 'login' }),
     name: edit.name.value.trim(),
-    username: edit.username.value.trim(),
+    username: edit.username.value.trim() ? edit.username.value : '', // espaces conservés
     password: edit.password.value,
     uris: edit.uris.value.split('\n').map((s) => s.trim()).filter(Boolean),
     totp: edit.totp.value.trim(),

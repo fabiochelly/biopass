@@ -661,15 +661,15 @@
     const passwords = inputs.filter((i) => isPassword(i) && i.value).map((i) => i.value);
     let username = '';
     const fields = findLogin(inputs.find((i) => isPassword(i) && i.value) || null);
-    if (fields?.username?.value) username = fields.username.value.trim();
+    if (fields?.username?.value.trim()) username = fields.username.value; // espaces conservés : certains identifiants en comportent
     if (!username && !passwords.length) {
       // étape 1 d'une connexion en deux temps : mémoriser l'identifiant
-      const u = inputs.filter((i) => visible(i) && i.value && userScore(i) >= 5)[0];
-      if (u) username = u.value.trim();
+      const u = inputs.filter((i) => visible(i) && i.value.trim() && userScore(i) >= 5)[0];
+      if (u) username = u.value;
     }
     if (!username) {
-      const hidden = inputs.find((i) => i.value && /username|email/.test(i.getAttribute('autocomplete') || ''));
-      if (hidden) username = hidden.value.trim();
+      const hidden = inputs.find((i) => i.value.trim() && /username|email/.test(i.getAttribute('autocomplete') || ''));
+      if (hidden) username = hidden.value;
     }
     if (!passwords.length && !username) return;
     send({ type: 'captured', username, passwords, weak }).catch(() => {});

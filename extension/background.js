@@ -381,7 +381,7 @@ async function confirmSave(tabId, msg = {}) {
     const scheme = /^http:/i.test(p.url || p.origin || '') ? 'http://' : 'https://';
     if (uri && !/^https?:\/\//i.test(uri)) uri = scheme + uri.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
     if (!hostOf(uri)) throw new Error('Adresse invalide');
-    const username = typeof msg.username === 'string' ? msg.username.trim() : p.username;
+    const username = typeof msg.username === 'string' ? (msg.username.trim() ? msg.username : '') : p.username; // espaces conservés : certains identifiants en comportent
     item = { type: 'login', name: hostOf(uri).replace(/^www\./, ''), username, password: p.password, uris: [uri] };
     if (match !== 'domain') item.match = match;
   }
