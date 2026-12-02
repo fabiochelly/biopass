@@ -2,7 +2,7 @@
 // La clé du coffre vit en mémoire (chrome.storage.session, jamais écrite sur disque) ;
 // le cache chiffré est dans chrome.storage.local. Les mots de passe ne sont transmis
 // à une page que si le domaine de la frame qui les demande correspond à l'entrée.
-import { Vault, matchesUrl, pageKey, totp, hostOf, baseDomain, newId, generatePassword, withHistory, entryKind, search, createPasskey, signPasskey, rpIdAllowed, importVaultKey, encryptItem, decryptItem, b64, unb64 } from './lib/core.js';
+import { Vault, matchesUrl, quotedSite, pageKey, totp, hostOf, baseDomain, newId, generatePassword, withHistory, entryKind, search, createPasskey, signPasskey, rpIdAllowed, importVaultKey, encryptItem, decryptItem, b64, unb64 } from './lib/core.js';
 
 // Repères du démarrage (ms depuis le lancement du service worker), lus par tools/bench-extension.mjs.
 const boot = { started: Date.now() - Math.round(performance.now()), imports: Math.round(performance.now()) };
@@ -223,8 +223,9 @@ function matchesFor(url) {
   if (!vault.unlocked || !/^https?:/.test(url || '')) return [];
   const d = baseDomain(hostOf(url));
   const last = lastUsed[d];
-  // portée « hôte » : pas de préfiltre (un hôte saisi peut être lui-même un suffixe public)
-  return vault.list().filter((it) => (it.password || it.username || it.totp) && (it.match === 'host' || domains(it).has(d)) && matchesUrl(it, url))
+  // portée « hôte » ou ligne entre guillemets : pas de préfiltre (un hôte saisi peut être lui-même un suffixe public)
+  return vault.list().filter((it) => (it.password || it.username || it.totp)
+    && (it.match === 'host' || domains(it).has(d) || (it.uris || []).some((u) => quotedSite(u) != null)) && matchesUrl(it, url))
     .sort((a, b) => ((b._id === last) - (a._id === last)) || (b.fav - a.fav) || (b.updated || 0) - (a.updated || 0));
 }
 

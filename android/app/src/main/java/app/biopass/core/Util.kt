@@ -15,10 +15,19 @@ object Domains {
     )
     private val SCHEME = Regex("^[a-z][a-z0-9+.-]*:", RegexOption.IGNORE_CASE)
 
+    /**
+     * Ligne de site entre guillemets ("exemple.com/espace-pro") : l'adresse de la page doit contenir ce
+     * texte (cf. [matchesUrl] et `quotedSite` dans core.js). Texte sans guillemets, ou null.
+     */
+    fun quotedSite(uri: String?): String? {
+        val s = uri?.trim() ?: return null
+        return if (s.length > 2 && s.startsWith('"') && s.endsWith('"')) s.substring(1, s.length - 1).trim().ifEmpty { null } else null
+    }
+
     /** Nom d'hôte d'une URI (équivalent de `new URL(uri).hostname`) ; "" si aucun. */
     fun hostOf(uri: String?): String {
         if (uri.isNullOrBlank()) return ""
-        val u = uri.trim().let { if (SCHEME.containsMatchIn(it)) it else "https://$it" }
+        val u = (quotedSite(uri) ?: uri.trim()).let { if (SCHEME.containsMatchIn(it)) it else "https://$it" }
         val i = u.indexOf(':')
         if (!u.startsWith("//", i + 1)) return ""
         var auth = u.substring(i + 3)
@@ -61,6 +70,8 @@ object Domains {
     private fun hostMatches(item: Item, uri: String, host: String): Boolean {
         val h = hostOf(uri)
         if (h.isEmpty()) return false
+        // ligne entre guillemets, seul l'hôte connu ici (saisie automatique) : même hôte au moins
+        if (quotedSite(uri) != null) return host == h
         return when (item.match) {
             "host" -> host == h || host.endsWith(".$h")
             "exact" -> host == h // l'adresse complète n'est pas connue ici : même hôte au moins
@@ -71,8 +82,13 @@ object Domains {
     fun matchesUrl(item: Item, pageUrl: String): Boolean {
         val host = hostOf(pageUrl)
         if (host.isEmpty()) return false
-        if (item.match == "exact") return pageKey(pageUrl).let { k -> item.uris.any { pageKey(it) == k } }
-        return item.uris.any { hostMatches(item, it, host) }
+        // ligne entre guillemets : adresse complète contenant le texte, sur le domaine de ce texte
+        val page = pageUrl.lowercase(Locale.ROOT)
+        val d = baseDomain(host)
+        if (item.uris.any { u -> quotedSite(u)?.let { q -> baseDomain(hostOf(q)) == d && page.contains(q.lowercase(Locale.ROOT)) } == true }) return true
+        val uris = item.uris.filter { quotedSite(it) == null }
+        if (item.match == "exact") return pageKey(pageUrl).let { k -> uris.any { pageKey(it) == k } }
+        return uris.any { hostMatches(item, it, host) }
     }
 
     /** Correspondance pour la saisie automatique : domaine web (hors androidapp://) ou paquet d'app. */

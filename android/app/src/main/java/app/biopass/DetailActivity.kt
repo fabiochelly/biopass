@@ -74,7 +74,8 @@ class DetailActivity : BaseActivity() {
                     isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END
                 }, lp(0, WRAP, 1f))
                 if (!Domains.isAppUri(u)) row.addView(iconButton(R.drawable.ic_open, "Ouvrir", col(R.color.bp_accent)) {
-                    val url = if (u.contains("://")) u else "https://$u"
+                    val t = Domains.quotedSite(u) ?: u // site entre guillemets : le texte seul
+                    val url = if (t.contains("://")) t else "https://$t"
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { toast("Impossible d'ouvrir le lien") }
                 })
                 c.addView(row, lp())

@@ -115,6 +115,15 @@ class CoreTest {
         assertFalse(Domains.matchesUrl(exact, "https://accounts.google.com/signout"))
         assertTrue(Domains.matchesWebDomain(exact, "accounts.google.com"))
         assertFalse(Domains.matchesWebDomain(exact, "eu.accounts.google.com"))
+        // ligne entre guillemets : l'adresse contient le texte, sur le domaine de ce texte
+        val q = Item("q", 1, JSONObject().put("uris", org.json.JSONArray(listOf("\"exemple.com/Espace-Pro\"", "autre.fr"))))
+        assertEquals("exemple.com", Domains.hostOf("\"exemple.com/espace-pro\""))
+        assertTrue(Domains.matchesUrl(q, "https://exemple.com/espace-pro/login?x=1"))
+        assertFalse(Domains.matchesUrl(q, "https://exemple.com/autre"))
+        assertFalse(Domains.matchesUrl(q, "https://pirate.com/?exemple.com/espace-pro"))
+        assertTrue(Domains.matchesUrl(q, "https://www.autre.fr/"))
+        assertTrue(Domains.matchesWebDomain(q, "exemple.com"))
+        assertFalse(Domains.matchesWebDomain(q, "www.exemple.com"))
     }
 
     @Test fun rechercheEtGenerateur() {

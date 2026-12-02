@@ -1,5 +1,5 @@
 // BioPass — application web (PWA). Données déchiffrées uniquement en mémoire.
-import { Vault, search, totp, generatePassword, parseBitwarden, hostOf, withHistory, iconHost, unb64, diffVaults, DIFF_FIELDS, sendPin, entryKind } from './index.php?f=assets/core.js';
+import { Vault, search, totp, generatePassword, parseBitwarden, hostOf, quotedSite, withHistory, iconHost, unb64, diffVaults, DIFF_FIELDS, sendPin, entryKind } from './index.php?f=assets/core.js';
 import { icon, hydrateIcons, avatarColor, initial, KIND_COLORS, KIND_ICONS } from './index.php?f=assets/icons.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -443,11 +443,12 @@ function moveCursor(delta) {
 
 function fieldRow(label, value, { secret = false, mono = false, link = false, notes = false, copyLabel } = {}) {
   if (!value) return null;
+  const target = link ? quotedSite(value) ?? value : value; // site entre guillemets : lien vers le texte seul
   const v = h('div', { class: `v${mono || secret ? ' mono' : ''}${notes ? ' notes' : ''}` });
   let visible = !secret;
   const render = () => {
     if (link) {
-      const href = /^https?:\/\//i.test(value) ? value : /^[a-z][a-z0-9+.-]*:/i.test(value) ? null : 'https://' + value;
+      const href = /^https?:\/\//i.test(target) ? target : /^[a-z][a-z0-9+.-]*:/i.test(target) ? null : 'https://' + target;
       v.replaceChildren(href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, value) : value);
     } else v.textContent = visible ? value : '•'.repeat(Math.min(value.length, 14));
   };
@@ -457,8 +458,8 @@ function fieldRow(label, value, { secret = false, mono = false, link = false, no
     const eye = iconBtn('eye', 'Afficher', () => { visible = !visible; render(); eye.replaceChildren(icon(visible ? 'eyeOff' : 'eye')); });
     acts.append(eye);
   }
-  if (link && /^https?:|^[^:]+$/i.test(value)) {
-    acts.append(iconBtn('external', 'Ouvrir', () => window.open(/^https?:/i.test(value) ? value : 'https://' + value, '_blank', 'noopener,noreferrer')));
+  if (link && /^https?:|^[^:]+$/i.test(target)) {
+    acts.append(iconBtn('external', 'Ouvrir', () => window.open(/^https?:/i.test(target) ? target : 'https://' + target, '_blank', 'noopener,noreferrer')));
   }
   const cp = iconBtn('copy', 'Copier', () => copy(value, copyLabel || label, cp));
   acts.append(cp);
@@ -1137,7 +1138,7 @@ function resetCheck() {
 function checkUrls(it) {
   const out = new Set();
   for (let u of it.uris || []) {
-    u = u.trim();
+    u = quotedSite(u) ?? u.trim();
     if (/^[a-z][a-z0-9+.-]*:/i.test(u) && !/^https?:/i.test(u)) continue;
     const host = hostOf(u);
     if (!host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[') || /\.(local|lan|home|internal|localdomain)$/.test(host)) continue;

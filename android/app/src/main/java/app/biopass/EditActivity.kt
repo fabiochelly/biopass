@@ -63,7 +63,7 @@ class EditActivity : BaseActivity() {
             pw.setText(PasswordGen.generate())
             pw.setSelection(pw.text.length)
         }
-        val uris = input("https://exemple.fr\nandroidapp://com.exemple", item?.uris?.joinToString("\n") ?: "",
+        val uris = input("https://exemple.fr\n\"exemple.fr/espace-pro\" : adresse contenant ce texte\nandroidapp://com.exemple", item?.uris?.joinToString("\n") ?: "",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE, lines = 2)
         val totp = input("Secret base32 ou otpauth://…", item?.totp ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val folder = input("Aucun", item?.folder ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)

@@ -850,7 +850,15 @@ export function search(items, query) {
 const MULTI = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'com.au', 'net.au', 'org.au', 'co.nz', 'co.jp', 'ne.jp',
   'com.br', 'com.mx', 'co.za', 'com.tr', 'co.in', 'com.cn', 'com.hk', 'com.sg', 'co.kr', 'com.ar', 'gouv.fr', 'asso.fr', 'co.il']);
 
+// Ligne de site entre guillemets ("exemple.com/espace-pro") : l'adresse de la page doit contenir ce texte
+// (cf. matchesUrl). Renvoie le texte sans les guillemets, ou null pour une ligne ordinaire.
+export function quotedSite(uri) {
+  const s = typeof uri === 'string' ? uri.trim() : '';
+  return s.length > 2 && s[0] === '"' && s.endsWith('"') ? s.slice(1, -1).trim() || null : null;
+}
+
 export function hostOf(uri) {
+  uri = quotedSite(uri) ?? uri;
   if (!uri) return '';
   try {
     return new URL(/^[a-z][a-z0-9+.-]*:/i.test(uri) ? uri : 'https://' + uri).hostname.toLowerCase();
@@ -879,11 +887,17 @@ export function pageKey(uri) {
 }
 
 // item.match : absent/'domain' = même domaine de base, 'host' = même hôte ou un de ses sous-domaines,
-// 'exact' = même adresse (hors paramètres et ancre)
+// 'exact' = même adresse (hors paramètres et ancre).
+// Ligne entre guillemets, quelle que soit la portée : l'adresse complète de la page contient le texte (casse
+// ignorée) ET la page est sur le domaine de ce texte — sinon pirate.com/?exemple.com/pro suffirait.
 export function matchesUrl(item, pageUrl) {
   const host = hostOf(pageUrl);
   if (!host) return false;
-  const uris = item.uris || [];
+  const all = item.uris || [];
+  const d0 = baseDomain(host);
+  const page = String(pageUrl).toLowerCase();
+  if (all.some((u) => { const q = quotedSite(u); return !!q && baseDomain(hostOf(q)) === d0 && page.includes(q.toLowerCase()); })) return true;
+  const uris = all.filter((u) => quotedSite(u) == null);
   if (item.match === 'host') return uris.some((u) => { const h = hostOf(u); return !!h && (host === h || host.endsWith('.' + h)); });
   if (item.match === 'exact') { const k = pageKey(pageUrl); return uris.some((u) => pageKey(u) === k); }
   const d = baseDomain(host);
