@@ -89,21 +89,30 @@
     <span class="spacer"></span>
     <button class="ib danger" id="edit-delete" data-icon="trash" title="Supprimer" hidden></button>
   </header>
-  <form id="add-form" class="panel-body" novalidate>
-    <label class="field"><span>Nom</span><input name="name"></label>
-    <label class="field"><span>Identifiant</span><input name="username" autocapitalize="none" spellcheck="false"></label>
-    <label class="field"><span>Mot de passe</span>
-      <span class="with-btn">
-        <input name="password" type="text" spellcheck="false" class="mono" autocomplete="off">
-        <button type="button" class="ghost" id="add-reveal" data-icon="eye" title="Afficher"></button>
-        <button type="button" class="ghost" id="add-gen" data-icon="dice" title="Générer"></button>
-      </span>
-    </label>
-    <label class="field"><span>Sites (un par ligne)</span><textarea name="uris" rows="2" spellcheck="false" placeholder="https://exemple.fr&#10;&quot;exemple.fr/espace-pro&quot; : adresse contenant ce texte"></textarea></label>
-    <label class="field"><span>Clé 2FA (TOTP)</span><input name="totp" spellcheck="false" autocomplete="off" placeholder="secret base32 ou otpauth://…"></label>
-    <label class="field"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
-    <p class="error" role="alert"></p>
-    <button class="btn primary block" type="submit">Enregistrer</button>
+  <form id="add-form" class="panel-form" novalidate>
+    <div class="panel-body compact">
+      <label class="field"><span>Nom</span><input name="name"></label>
+      <label class="field"><span>Identifiant</span>
+        <span class="ac">
+          <input name="username" autocapitalize="none" spellcheck="false" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="user-ac" aria-expanded="false">
+          <ul class="ac-list" id="user-ac" role="listbox" hidden></ul>
+        </span>
+      </label>
+      <label class="field"><span>Mot de passe</span>
+        <span class="with-btn">
+          <input name="password" type="text" spellcheck="false" class="mono" autocomplete="off">
+          <button type="button" class="ghost" id="add-reveal" data-icon="eye" title="Afficher"></button>
+          <button type="button" class="ghost" id="add-gen" data-icon="dice" title="Générer"></button>
+        </span>
+      </label>
+      <label class="field"><span>Sites <small>un par ligne</small></span><textarea name="uris" rows="1" class="grow" data-max="4" spellcheck="false" placeholder="https://exemple.fr&#10;&quot;exemple.fr/espace-pro&quot; : adresse contenant ce texte"></textarea></label>
+      <label class="field"><span>Clé 2FA (TOTP)</span><input name="totp" spellcheck="false" autocomplete="off" placeholder="secret base32 ou otpauth://…"></label>
+      <label class="field"><span>Notes</span><textarea name="notes" rows="2" class="grow" data-max="6"></textarea></label>
+    </div>
+    <footer class="panel-foot">
+      <p class="error" role="alert"></p>
+      <button class="btn primary block" type="submit">Enregistrer</button>
+    </footer>
   </form>
 </section>
 
@@ -138,6 +147,18 @@
     <button class="btn danger block" id="btn-forget" data-icon="logout">Se déconnecter de ce navigateur</button>
   </div>
 </section>
+
+<!-- Confirmation intégrée (confirm() est tronqué dans la bulle de l'extension) -->
+<dialog id="ask" class="ask">
+  <form method="dialog">
+    <div class="ask-icon" data-icon="trash"></div>
+    <p class="ask-msg"></p>
+    <div class="row-btns">
+      <button class="btn" value="">Annuler</button>
+      <button class="btn danger-fill ok" value="ok">Confirmer</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="toast" class="toast"></div>
 </body>

@@ -213,3 +213,41 @@ kbd { font: 600 11px var(--font); border: 1px solid var(--line-strong); border-r
   background: rgba(15, 23, 42, .9); color: #fff; transition: opacity .2s, transform .25s var(--ease); }
 .toast .i { width: 20px; height: 20px; padding: 3px; border-radius: 50%; color: #fff; background: var(--grad); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------------- fiche : formulaire compact, bouton toujours visible */
+.panel-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panel-body.compact { padding: 6px 16px 4px; }
+.compact .field { margin-bottom: 9px; }
+.compact .field > span:first-child { font-size: 11.5px; margin-bottom: 3px; }
+.compact .field small { font-weight: 500; color: var(--faint); margin-left: 4px; }
+.compact input, .compact textarea { padding: 7px 10px; }
+.compact textarea { line-height: 1.35; }
+.compact .with-btn .ghost { width: 30px; height: 30px; }
+textarea.grow { resize: none; overflow-y: hidden; }
+textarea.grow.capped { overflow-y: auto; }
+.panel-foot { padding: 8px 16px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.panel-foot .error { margin: 0 0 8px; }
+.panel-foot .btn.block { padding: 10px; }
+
+/* ---------------------------------------------------------------- confirmation intégrée */
+.ask { width: calc(100% - 40px); max-width: 320px; padding: 22px 20px 18px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface); color: var(--text); box-shadow: 0 24px 60px -16px rgba(15, 23, 42, .55); text-align: center; }
+.ask[open] { animation: pop .18s var(--ease); }
+.ask::backdrop { background: rgba(15, 23, 42, .45); }
+@keyframes pop { from { opacity: 0; transform: scale(.94); } }
+.ask-icon { width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 14px; display: grid; place-items: center; color: var(--danger); background: var(--danger-soft); }
+.ask-icon .i { width: 22px; height: 22px; }
+.ask-msg { margin: 0 0 18px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.btn.danger-fill { border-color: transparent; color: #fff; background: var(--danger); }
+.btn.danger-fill:hover { background: var(--danger); filter: brightness(1.08); }
+
+/* ---------------------------------------------------------------- suggestions d'identifiant */
+.ac { position: relative; display: block; }
+.ac-list { position: absolute; z-index: 3; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none;
+  max-height: 212px; overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--surface); box-shadow: 0 14px 34px -12px rgba(15, 23, 42, .4); }
+.ac-list li { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+.ac-list li > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ac-list li b { font-weight: 700; color: var(--accent); }
+.ac-list li small { flex: none; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ac-list li.on, .ac-list li:hover { background: var(--accent-soft); }

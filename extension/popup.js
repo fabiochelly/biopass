@@ -43,6 +43,33 @@ function toast(msg, ok = true) {
   toast.t = setTimeout(() => t.classList.remove('show'), 1600);
 }
 
+// Confirmation intégrée à la popup : confirm() s'affiche tronqué dans la bulle de l'extension.
+// Entrée confirme, Échap ou « Annuler » renonce.
+function ask(msg, { ok = 'Confirmer', ico = 'trash' } = {}) {
+  const d = $('#ask');
+  $('.ask-msg', d).textContent = msg;
+  $('.ask-icon', d).replaceChildren(icon(ico));
+  $('.ok', d).textContent = ok;
+  d.returnValue = '';
+  d.showModal();
+  $('.ok', d).focus();
+  return new Promise((res) => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+}
+$('#ask').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }; // clic sur le fond
+
+// Zones de texte ajustées à leur contenu (rows = minimum, data-max = maximum de lignes, puis défilement).
+function grow(el) {
+  el.rows = el.value ? +el.getAttribute('rows') : Math.max(+el.getAttribute('rows'), el.placeholder.split('\n').length);
+  el.style.height = 'auto';
+  const cs = getComputedStyle(el);
+  const edge = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  const max = parseFloat(cs.lineHeight) * +el.dataset.max + edge;
+  const want = el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  el.classList.toggle('capped', want > max);
+  el.style.height = `${Math.ceil(Math.min(want, max))}px`;
+}
+for (const el of document.querySelectorAll('textarea.grow')) el.addEventListener('input', () => grow(el));
+
 // Liste allégée (sans mots de passe ni icônes) : le mot de passe est demandé au moment de le copier.
 // Réponse « popup » du service worker : liste allégée, avec les icônes des premières lignes déjà posées.
 const listOf = (r) => {
@@ -147,7 +174,7 @@ $('#unlock-form').onsubmit = async (e) => {
 };
 
 $('#btn-switch').onclick = async () => {
-  if (!confirm('Se déconnecter de ce compte sur ce navigateur ?')) return;
+  if (!await ask('Se déconnecter de ce compte sur ce navigateur ?', { ok: 'Se déconnecter', ico: 'logout' })) return;
   await bg('forget');
   await route();
 };
@@ -318,6 +345,7 @@ $('#q').oninput = () => {
 };
 
 document.addEventListener('keydown', (e) => {
+  if ($('#ask').open) return; // la boîte de confirmation gère ses touches
   if ($('#v-main').hidden || document.querySelector('.panel:not([hidden])')) {
     if (e.key === 'Escape' && document.querySelector('.panel:not([hidden])')) {
       e.preventDefault();
@@ -396,17 +424,85 @@ async function openEditor(summary = null) {
   }
   setReveal(!it);
   openPanel('p-add');
+  for (const el of f.querySelectorAll('textarea.grow')) grow(el); // mesuré une fois le panneau visible
   (it ? f.name : f.username).focus();
 }
 function setReveal(on) {
   $('#add-form').password.type = on ? 'text' : 'password';
   $('#add-reveal').replaceChildren(icon(on ? 'eyeOff' : 'eye'));
 }
+// Suggestions d'identifiant : ceux déjà utilisés dans le coffre, du plus fréquent au moins fréquent
+// (casse ignorée), proposés dès le premier caractère tapé (début de mot d'abord). ↑↓ puis Entrée ou Tab,
+// Échap ferme.
+const userAc = { list: [], on: -1 };
+function userStats() {
+  const m = new Map();
+  for (const it of items) {
+    if (!it.username?.trim()) continue;
+    const k = it.username.toLowerCase();
+    if (!m.has(k)) m.set(k, { u: it.username, n: 0 });
+    m.get(k).n++;
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.u.localeCompare(b.u));
+}
+function showUserAc() {
+  const f = $('#add-form');
+  const q = f.username.value.trim().toLowerCase();
+  if (!q) return hideUserAc(); // rien tant qu'aucun caractère n'est tapé
+  const all = userStats().filter((s) => s.u.toLowerCase() !== q);
+  const hits = all.filter((s) => s.u.toLowerCase().includes(q));
+  userAc.list = [...hits.filter((s) => s.u.toLowerCase().startsWith(q)), ...hits.filter((s) => !s.u.toLowerCase().startsWith(q))].slice(0, 8);
+  userAc.on = -1;
+  const ul = $('#user-ac');
+  ul.replaceChildren(...userAc.list.map((s, i) => {
+    const at = s.u.toLowerCase().indexOf(q);
+    const label = at < 0 ? [s.u] : [s.u.slice(0, at), h('b', {}, s.u.slice(at, at + q.length)), s.u.slice(at + q.length)];
+    return h('li', { role: 'option', onmousedown: (e) => { e.preventDefault(); pickUser(i); } },
+      h('span', {}, label), h('small', { title: `${s.n} entrée${s.n > 1 ? 's' : ''}` }, `×${s.n}`));
+  }));
+  ul.hidden = !userAc.list.length;
+  f.username.setAttribute('aria-expanded', String(!ul.hidden));
+}
+function hideUserAc() {
+  $('#user-ac').hidden = true;
+  $('#add-form').username.setAttribute('aria-expanded', 'false');
+}
+function markUser(i) {
+  userAc.on = i;
+  [...$('#user-ac').children].forEach((li, j) => li.classList.toggle('on', j === i));
+  $('#user-ac').children[i]?.scrollIntoView({ block: 'nearest' });
+}
+function pickUser(i) {
+  const f = $('#add-form');
+  f.username.value = userAc.list[i].u;
+  hideUserAc();
+  f.username.focus();
+}
+{
+  const u = $('#add-form').username;
+  u.addEventListener('input', showUserAc);
+  u.addEventListener('blur', hideUserAc);
+  u.addEventListener('keydown', (e) => {
+    if ($('#user-ac').hidden) return;
+    const n = userAc.list.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      markUser(e.key === 'ArrowDown' ? (userAc.on + 1) % n : (userAc.on <= 0 ? n : userAc.on) - 1);
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && userAc.on >= 0) {
+      e.preventDefault(); // Entrée n'enregistre pas la fiche, Tab reste sur le champ
+      pickUser(userAc.on);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation(); // ferme la liste, pas le panneau
+      hideUserAc();
+    }
+  });
+}
 $('#btn-add').onclick = () => openEditor();
 $('#add-reveal').onclick = () => setReveal($('#add-form').password.type === 'password');
 $('#add-gen').onclick = () => { $('#add-form').password.value = generatePassword({ ...gen, lower: true }); setReveal(true); };
 $('#edit-delete').onclick = async () => {
-  if (!editing || !confirm(`Supprimer « ${editing.name || 'sans nom'} » ?`)) return;
+  if (!editing || !await ask(`Supprimer « ${editing.name || 'sans nom'} » ?`, { ok: 'Supprimer' })) return;
   try {
     await bg('delete', { id: editing._id });
     items = await fetchList();
@@ -464,7 +560,7 @@ const savePrefs = async () => {
 };
 for (const id of ['opt-lock', 'opt-inline', 'opt-save', 'opt-window']) $(`#${id}`).onchange = savePrefs;
 $('#btn-forget').onclick = async () => {
-  if (!confirm('Se déconnecter et effacer le cache local de ce navigateur ?')) return;
+  if (!await ask('Se déconnecter et effacer le cache local de ce navigateur ?', { ok: 'Se déconnecter', ico: 'logout' })) return;
   await bg('forget');
   await route();
 };
